@@ -7,13 +7,16 @@ on:
   push:
     branches:
       - 'master'
+    paths-ignore:
+      - 'ClientApp/**'
+      - 'README.md'
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read
 
     steps:
       - uses: actions/checkout@v4
@@ -21,13 +24,19 @@ jobs:
       - name: Set up .NET Core
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.x'
+          dotnet-version: '9.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore InventarioArvores.slnx
 
       - name: Build with dotnet
-        run: dotnet build --configuration Release
+        run: dotnet build InventarioArvores.slnx --no-restore --configuration Release
+
+      - name: Run Unit Tests
+        run: dotnet test InventarioArvores.UnitTests/InventarioArvores.UnitTests.csproj --no-build --configuration Release --verbosity normal
 
       - name: dotnet publish
-        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+        run: dotnet publish InventarioArvores.csproj --no-build -c Release -o "${{env.DOTNET_ROOT}}/myapp"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
@@ -39,8 +48,8 @@ jobs:
     runs-on: windows-latest
     needs: build
     permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      id-token: write
+      contents: read
 
     steps:
       - name: Download artifact from build job
@@ -51,9 +60,9 @@ jobs:
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_A7CCA99C089947DD9725ECBC3420B4AC }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_32BA52DF731447D0BBD6FD5C39550446 }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_0863E9008E294C6293C78E1E288B7ABC }}
+          client-id: ${{ secrets.__clientidsecretname__ }}
+          tenant-id: ${{ secrets.__tenantidsecretname__ }}
+          subscription-id: ${{ secrets.__subscriptionidsecretname__ }}
 
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
@@ -62,4 +71,3 @@ jobs:
           app-name: 'tree-api'
           slot-name: 'Production'
           package: .
-          
